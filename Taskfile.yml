@@ -1,0 +1,195 @@
+version: '3'
+
+vars:
+  ENV: dev
+
+  APP: tls
+  GEN: cert-gen
+  DUMP: cert-dump
+  SERVER: ./cmd/server/
+  CLIENT: ./cmd/client/
+  GEN_ENTRY: ./cmd/gen/
+  DUMP_ENTRY: ./cmd/dump/
+  EXE: '{{if eq OS "windows"}}.exe{{end}}'
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo "dev"
+  BRANCH:
+    sh: git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unknown"
+  COMMIT:
+    sh: git rev-parse --short HEAD 2>/dev/null || echo "unknown"
+  BUILD_TIME:
+    sh: '{{if eq OS "windows"}}powershell -NoProfile -Command "(Get-Date).ToUniversalTime().ToString(\"yyyy-MM-ddTHH:mm:ssZ\")"{{else}}date -u +%Y-%m-%dT%H:%M:%SZ{{end}}'
+  VERSION_FLAGS: -X main.branch={{.BRANCH}} -X main.version={{.VERSION}} -X main.commit={{.COMMIT}} -X main.buildTime={{.BUILD_TIME}}
+  LDFLAGS: -ldflags "-s -w {{.VERSION_FLAGS}}"
+  RUN_LDFLAGS: -ldflags "{{.VERSION_FLAGS}}"
+  BUILDVCS: -buildvcs=false
+
+dotenv:
+  - .env.local # Highest priority - local developer overrides
+  - .env.{{.ENV}} # Environment-specific settings
+  - .env # Base defaults (lowest priority)
+
+tasks:
+  default:
+    desc: Display available tasks
+    cmds:
+      - task --list
+    silent: true
+
+  blv:
+    desc: Format, Build, Lint, Vet
+    cmds:
+      - task: fmt
+      - task: build:all
+      - task: lint
+      - task: vet
+
+  build:all:
+    desc: Build all
+    cmds:
+      - task: build:server
+      - task: build:client
+      - task: build:gen
+      - task: build:dump
+
+  build:server:
+    desc: Build server for the host platform
+    cmds:
+      - go build {{.BUILDVCS}} {{.LDFLAGS}} -v -o bin/{{.APP}}-server{{.EXE}} {{.SERVER}}
+
+  build:client:
+    desc: Build client for the host platform
+    cmds:
+      - go build {{.BUILDVCS}} {{.LDFLAGS}} -v -o bin/{{.APP}}-client{{.EXE}} {{.CLIENT}}
+
+  build:gen:
+    desc: Build cert gen app for the host platform
+    cmds:
+      - go build {{.BUILDVCS}} {{.LDFLAGS}} -v -o bin/{{.GEN}}{{.EXE}} {{.GEN_ENTRY}}
+
+  build:dump:
+    desc: Build cert dump app for the host platform
+    cmds:
+      - go build {{.BUILDVCS}} {{.LDFLAGS}} -v -o bin/{{.DUMP}}{{.EXE}} {{.DUMP_ENTRY}}
+
+  run:server:
+    desc: Run the server
+    cmds:
+      - go run {{.BUILDVCS}} {{.RUN_LDFLAGS}} {{.SERVER}} {{.CLI_ARGS}}
+
+  run:client:
+    desc: Run the client
+    cmds:
+      - go run {{.BUILDVCS}} {{.RUN_LDFLAGS}} {{.CLIENT}} {{.CLI_ARGS}}
+
+  run:gen:
+    desc: Run the cert gen
+    cmds:
+      - go run {{.BUILDVCS}} {{.RUN_LDFLAGS}} {{.GEN_ENTRY}} {{.CLI_ARGS}}
+
+  run:dump:
+    desc: Run the cert dump
+    cmds:
+      - go run {{.BUILDVCS}} {{.RUN_LDFLAGS}} {{.DUMP_ENTRY}} {{.CLI_ARGS}}
+
+  fmt:
+    desc: Format Go
+    cmds:
+      - gofmt -w .
+
+  fmt:check:
+    desc: Verify Go formatting (CI)
+    cmds:
+      - |
+        unformatted=$(gofmt -l .)
+        if [ -n "$unformatted" ]; then
+          echo "The following files need formatting:"
+          echo "$unformatted"
+          exit 1
+        fi
+
+  vet:
+    desc: Run go vet
+    cmds:
+      - go vet ./...
+
+  lint:
+    desc: Lint and static-check
+    cmds:
+      - golangci-lint run
+
+  lint:fix:
+    desc: Lint with auto-fix
+    cmds:
+      - golangci-lint run --fix
+
+  test:
+    desc: Run tests with race detector + coverage
+    cmds:
+      - go test -v -race -coverprofile=coverage.out ./...
+    platforms: [linux, darwin]
+
+  test:windows:
+    desc: Run tests without race detector (Windows)
+    cmds:
+      - go test -v -coverprofile=coverage.out ./...
+    platforms: [windows]
+
+  test:short:
+    desc: Run tests in short mode (skip integration)
+    cmds:
+      - go tool gotestsum --format testname ./... -short
+
+  coverage:
+    desc: Generate HTML coverage report
+    deps: [test]
+    cmds:
+      - go tool cover -html=coverage.out
+
+  coverage:text:
+    desc: Print text coverage summary
+    deps: [test]
+    cmds:
+      - go tool cover -func=coverage.out
+
+  check:
+    desc: fmt + vet + lint + test
+    cmds:
+      - task: fmt
+      - task: vet
+      - task: lint
+      - task: test
+
+  # ---- Deps ----
+
+  deps:
+    desc: Download and tidy dependencies
+    cmds:
+      - go mod download
+      - go mod tidy
+
+  deps:check:
+    desc: Check all dependencies for updates
+    cmds:
+      - go list -u -m all
+
+  generate:
+    desc: Run all code generators (templ, etc.)
+    cmds:
+      - go generate ./...
+
+  # ---- Packaging & deploy ----
+
+  clean:
+    desc: Remove build artifacts
+    cmds:
+      - rm -rf bin/ dist/ coverage.out
+    platforms: [linux, darwin]
+
+  clean:windows:
+    desc: Remove build artifacts (Windows)
+    cmds:
+      - cmd /c if exist bin rmdir /s /q bin
+      - cmd /c if exist dist rmdir /s /q dist
+      - cmd /c if exist coverage.out del /q coverage.out
+    platforms: [windows]

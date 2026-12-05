@@ -1,0 +1,6 @@
+# Auto detect text files and normalize line endings to LF
+* text=auto eol=lf
+
+# Pre-built platform jars synced into the artifact registry: Git LFS, never
+# regular blobs (500 MB and growing). Run `git lfs install` once.
+platform-static-job-deps/**/*.jar filter=lfs diff=lfs merge=lfs -text
