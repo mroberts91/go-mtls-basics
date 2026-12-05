@@ -75,7 +75,7 @@ func main() {
 	writeCerts(*out, ca, server, clients)
 
 	fmt.Println()
-	fmt.Println("Done 🎉\n")
+	fmt.Printf("Done 🎉\n\n")
 }
 
 func genCA(cfg config.CertGenConfig) *mtls.Issued {

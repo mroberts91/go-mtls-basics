@@ -1,3 +1,4 @@
+// Package config define the env supplied app configuration
 package config
 
 import (

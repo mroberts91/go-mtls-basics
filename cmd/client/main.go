@@ -44,22 +44,25 @@ func main() {
 
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("load config: %s", err.Error())
+		log.Panicf("load config: %s", err.Error())
 	}
 
 	if err := cfg.Server.Validate(); err != nil {
-		log.Fatalf("server config: %s", err.Error())
+		log.Panicf("server config: %s", err.Error())
 	}
 
 	clientConf, err := buildClientConfig(args, cfg.Server)
 	if err != nil {
-		log.Fatalf("client config: %s", err.Error())
+		log.Panicf("client config: %s", err.Error())
 	}
 	tls, err := buildTLS(cfg.Server, clientConf)
+	if err != nil {
+		log.Panicf("build tls: %s", err.Error())
+	}
 
 	err = runClient(ctx, clientConf, tls)
 	if err != nil {
-		log.Fatal(err)
+		log.Panic(err)
 	}
 }
 

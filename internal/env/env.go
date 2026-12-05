@@ -1,19 +1,9 @@
 // Package env is a simple, zero-dependencies library to parse environment
 // variables into structs.
-//
-// Example:
-//
-//	type config struct {
-//		Home string `env:"HOME"`
-//	}
-//	// parse
-//	var cfg config
-//	err := env.Parse(&cfg)
-//	// or parse with generics
-//	cfg, err := env.ParseAs[config]()
-//
-// Check the examples and README for more detailed usage.
 package env
+
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2015-2026 Carlos Alexandro Becker
 
 import (
 	"encoding"
@@ -28,55 +18,55 @@ import (
 )
 
 var defaultBuiltInParsers = map[reflect.Kind]ParserFunc{ //nolint:gochecknoglobals
-	reflect.Bool: func(v string) (interface{}, error) {
+	reflect.Bool: func(v string) (any, error) {
 		return strconv.ParseBool(v)
 	},
-	reflect.String: func(v string) (interface{}, error) {
+	reflect.String: func(v string) (any, error) {
 		return v, nil
 	},
-	reflect.Int: func(v string) (interface{}, error) {
+	reflect.Int: func(v string) (any, error) {
 		i, err := strconv.ParseInt(v, 10, strconv.IntSize)
 		return int(i), err
 	},
-	reflect.Int16: func(v string) (interface{}, error) {
+	reflect.Int16: func(v string) (any, error) {
 		i, err := strconv.ParseInt(v, 10, 16)
 		return int16(i), err
 	},
-	reflect.Int32: func(v string) (interface{}, error) {
+	reflect.Int32: func(v string) (any, error) {
 		i, err := strconv.ParseInt(v, 10, 32)
 		return int32(i), err
 	},
-	reflect.Int64: func(v string) (interface{}, error) {
+	reflect.Int64: func(v string) (any, error) {
 		return strconv.ParseInt(v, 10, 64)
 	},
-	reflect.Int8: func(v string) (interface{}, error) {
+	reflect.Int8: func(v string) (any, error) {
 		i, err := strconv.ParseInt(v, 10, 8)
 		return int8(i), err
 	},
-	reflect.Uint: func(v string) (interface{}, error) {
+	reflect.Uint: func(v string) (any, error) {
 		i, err := strconv.ParseUint(v, 10, strconv.IntSize)
 		return uint(i), err
 	},
-	reflect.Uint16: func(v string) (interface{}, error) {
+	reflect.Uint16: func(v string) (any, error) {
 		i, err := strconv.ParseUint(v, 10, 16)
 		return uint16(i), err
 	},
-	reflect.Uint32: func(v string) (interface{}, error) {
+	reflect.Uint32: func(v string) (any, error) {
 		i, err := strconv.ParseUint(v, 10, 32)
 		return uint32(i), err
 	},
-	reflect.Uint64: func(v string) (interface{}, error) {
+	reflect.Uint64: func(v string) (any, error) {
 		i, err := strconv.ParseUint(v, 10, 64)
 		return i, err
 	},
-	reflect.Uint8: func(v string) (interface{}, error) {
+	reflect.Uint8: func(v string) (any, error) {
 		i, err := strconv.ParseUint(v, 10, 8)
 		return uint8(i), err
 	},
-	reflect.Float64: func(v string) (interface{}, error) {
+	reflect.Float64: func(v string) (any, error) {
 		return strconv.ParseFloat(v, 64)
 	},
-	reflect.Float32: func(v string) (interface{}, error) {
+	reflect.Float32: func(v string) (any, error) {
 		f, err := strconv.ParseFloat(v, 32)
 		return float32(f), err
 	},
@@ -84,13 +74,13 @@ var defaultBuiltInParsers = map[reflect.Kind]ParserFunc{ //nolint:gochecknogloba
 
 func defaultTypeParsers() map[reflect.Type]ParserFunc {
 	return map[reflect.Type]ParserFunc{
-		reflect.TypeOf(url.URL{}):       parseURL,
-		reflect.TypeOf(time.Nanosecond): parseDuration,
-		reflect.TypeOf(time.Location{}): parseLocation,
+		reflect.TypeFor[url.URL]():       parseURL,
+		reflect.TypeOf(time.Nanosecond):  parseDuration,
+		reflect.TypeFor[time.Location](): parseLocation,
 	}
 }
 
-func parseURL(v string) (interface{}, error) {
+func parseURL(v string) (any, error) {
 	u, err := url.Parse(v)
 	if err != nil {
 		return nil, newParseValueError("unable to parse URL", err)
@@ -98,7 +88,7 @@ func parseURL(v string) (interface{}, error) {
 	return *u, nil
 }
 
-func parseDuration(v string) (interface{}, error) {
+func parseDuration(v string) (any, error) {
 	d, err := time.ParseDuration(v)
 	if err != nil {
 		return nil, newParseValueError("unable to parse duration", err)
@@ -106,7 +96,7 @@ func parseDuration(v string) (interface{}, error) {
 	return d, err
 }
 
-func parseLocation(v string) (interface{}, error) {
+func parseLocation(v string) (any, error) {
 	loc, err := time.LoadLocation(v)
 	if err != nil {
 		return nil, newParseValueError("unable to parse location", err)
@@ -116,10 +106,10 @@ func parseLocation(v string) (interface{}, error) {
 
 // ParserFunc defines the signature of a function that can be used within
 // `Options`' `FuncMap`.
-type ParserFunc func(v string) (interface{}, error)
+type ParserFunc func(v string) (any, error)
 
 // OnSetFn is a hook that can be run when a value is set.
-type OnSetFn func(tag string, value interface{}, isDefault bool)
+type OnSetFn func(tag string, value any, isDefault bool)
 
 // processFieldFn processes a field and reports whether a nonempty scalar value
 // was applied.
@@ -293,13 +283,13 @@ func optionsWithEnvPrefix(field reflect.StructField, opts Options) Options {
 
 // Parse parses a struct containing `env` tags and loads its values from
 // environment variables.
-func Parse(v interface{}) error {
+func Parse(v any) error {
 	return parseInternal(v, setField, defaultOptions())
 }
 
 // ParseWithOptions parses a struct containing `env` tags and loads its values from
 // environment variables.
-func ParseWithOptions(v interface{}, opts Options) error {
+func ParseWithOptions(v any, opts Options) error {
 	return parseInternal(v, setField, customOptions(opts))
 }
 
@@ -329,13 +319,13 @@ func Must[T any](t T, err error) T {
 
 // GetFieldParams parses a struct containing `env` tags and returns information about
 // tags it found.
-func GetFieldParams(v interface{}) ([]FieldParams, error) {
+func GetFieldParams(v any) ([]FieldParams, error) {
 	return GetFieldParamsWithOptions(v, defaultOptions())
 }
 
 // GetFieldParamsWithOptions parses a struct containing `env` tags and returns information about
 // tags it found.
-func GetFieldParamsWithOptions(v interface{}, opts Options) ([]FieldParams, error) {
+func GetFieldParamsWithOptions(v any, opts Options) ([]FieldParams, error) {
 	var result []FieldParams
 	err := parseInternal(
 		v,
@@ -362,7 +352,7 @@ func GetFieldParamsWithOptions(v interface{}, opts Options) ([]FieldParams, erro
 	return result, nil
 }
 
-func parseInternal(v interface{}, processField processFieldFn, opts Options) error {
+func parseInternal(v any, processField processFieldFn, opts Options) error {
 	ptrRef := reflect.ValueOf(v)
 	if ptrRef.Kind() != reflect.Pointer {
 		return newAggregateError(NotStructPtrError{})
@@ -461,7 +451,7 @@ func isScalarSliceBinding(field reflect.StructField, params FieldParams, opts Op
 	}
 	elementType := sliceType.Elem()
 	_, hasParser := opts.FuncMap[elementType]
-	if !hasParser && !reflect.PointerTo(elementType).Implements(reflect.TypeOf((*encoding.TextUnmarshaler)(nil)).Elem()) {
+	if !hasParser && !reflect.PointerTo(elementType).Implements(reflect.TypeFor[encoding.TextUnmarshaler]()) {
 		return false
 	}
 
@@ -791,7 +781,7 @@ func handleSlice(field reflect.Value, value string, sf reflect.StructField, func
 		typee = typee.Elem()
 	}
 
-	if _, ok := reflect.New(typee).Interface().(encoding.TextUnmarshaler); ok {
+	if _, ok := reflect.TypeAssert[encoding.TextUnmarshaler](reflect.New(typee)); ok {
 		return parseTextUnmarshalers(field, parts, sf)
 	}
 
@@ -850,7 +840,7 @@ func handleMap(field reflect.Value, value string, sf reflect.StructField, funcMa
 	}
 
 	result := reflect.MakeMap(sf.Type)
-	for _, part := range strings.Split(value, separator) {
+	for part := range strings.SplitSeq(value, separator) {
 		pairs := strings.SplitN(part, keyValSeparator, 2)
 		if len(pairs) != 2 {
 			return newParseError(sf, fmt.Errorf(`%q should be in "key%svalue" format`, part, keyValSeparator))
@@ -882,7 +872,7 @@ func asTextUnmarshaler(field reflect.Value) encoding.TextUnmarshaler {
 		field = field.Addr()
 	}
 
-	tm, ok := field.Interface().(encoding.TextUnmarshaler)
+	tm, ok := reflect.TypeAssert[encoding.TextUnmarshaler](field)
 	if !ok {
 		return nil
 	}

@@ -1,5 +1,8 @@
 package env
 
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2015-2026 Carlos Alexandro Becker
+
 import (
 	"fmt"
 	"reflect"

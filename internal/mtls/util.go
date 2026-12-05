@@ -1,24 +1,4 @@
-// Package tlsutil has helpers for inspecting and authorizing TLS / mTLS
-// connections: readable connection and certificate summaries, a
-// VerifyConnection policy, VerifyPeerCertificate callbacks, a handshake with
-// a timeout, and an explanation of common handshake errors.
-//
-// Server wiring:
-//
-//	policy := tlsutil.Policy{AllowedCNs: []string{"client-01"}}
-//	cfg := &tls.Config{
-//		Certificates: []tls.Certificate{serverCert},
-//		ClientCAs:    pool,
-//		ClientAuth:   tls.RequireAndVerifyClientCert,
-//		MinVersion:   tls.VersionTLS13,
-//		VerifyConnection: policy.VerifyConnection, // authorization: WHO may connect
-//	}
-//
-//	// in handle():
-//	tc, err := tlsutil.Handshake(ctx, conn, 10*time.Second)
-//	if err != nil { log.Print(tlsutil.ExplainHandshakeError(err)); return }
-//	log.Print(tlsutil.DescribeConn(tc.ConnectionState()))
-package tlsutil
+package mtls
 
 import (
 	"context"

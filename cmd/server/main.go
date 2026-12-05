@@ -16,8 +16,8 @@ import (
 
 	"github.com/mroberts91/go-tls/internal/config"
 	"github.com/mroberts91/go-tls/internal/files"
+	"github.com/mroberts91/go-tls/internal/mtls"
 	"github.com/mroberts91/go-tls/internal/tcp"
-	"github.com/mroberts91/go-tls/internal/tlsutil"
 )
 
 func main() {
@@ -26,18 +26,21 @@ func main() {
 
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("load config: %s", err.Error())
+		log.Panicf("load config: %s", err.Error())
 	}
 
 	if err := cfg.Server.Validate(); err != nil {
-		log.Fatalf("server config: %s", err.Error())
+		log.Panicf("server config: %s", err.Error())
 	}
 
 	tls, err := buildTLS(cfg.Server)
+	if err != nil {
+		log.Panicf("build tls: %s", err.Error())
+	}
 
 	err = runServer(ctx, cfg.Server.Addr(), tls)
 	if err != nil {
-		log.Fatal(err)
+		log.Panic(err)
 	}
 }
 
@@ -70,22 +73,22 @@ func handle(ctx context.Context, baseConn net.Conn) {
 	remote := baseConn.RemoteAddr()
 
 	// Handshake with a deadline; Policy.VerifyConnection runs inside it.
-	conn, err := tlsutil.Handshake(ctx, baseConn, 10*time.Second)
+	conn, err := mtls.Handshake(ctx, baseConn, 10*time.Second)
 	if err != nil {
-		log.Printf("%s handshake: %s", remote, tlsutil.ExplainHandshakeError(err))
+		log.Printf("%s handshake: %s", remote, mtls.ExplainHandshakeError(err))
 		return
 	}
 
 	cs := conn.ConnectionState()
-	log.Printf("%s connected:\n%s", remote, tlsutil.DescribeConn(cs))
+	log.Printf("%s connected:\n%s", remote, mtls.DescribeConn(cs))
 	log.Println("----")
 	// Identity for the rest of this connection (logging, per-client rules, downstream calls).
-	ctx, err = tlsutil.WithPeer(ctx, cs)
+	ctx, err = mtls.WithPeer(ctx, cs)
 	if err != nil {
 		log.Printf("%s identity: %v", remote, err) // shouldn't happen with RequireAndVerifyClientCert
 		return
 	}
-	peer, _ := tlsutil.PeerFromContext(ctx)
+	peer, _ := mtls.PeerFromContext(ctx)
 	who := fmt.Sprintf("%s(%s)", peer.Subject, remote)
 
 	for {
@@ -150,7 +153,7 @@ func buildTLS(cfg config.ServerConfig) (*tls.Config, error) {
 		return nil, fmt.Errorf("no certificates found in %s", ca.FullName())
 	}
 
-	policy := tlsutil.Policy{
+	policy := mtls.Policy{
 		AllowedCNs:   make([]string, 0), // e.g. []string{"client-01"}; empty = any cert from the CA
 		MinRemaining: 24 * time.Hour,
 	}

@@ -2,6 +2,9 @@
 
 package env
 
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2015-2026 Carlos Alexandro Becker
+
 import "strings"
 
 func toMap(env []string) map[string]string {

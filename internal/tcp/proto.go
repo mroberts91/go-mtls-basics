@@ -1,3 +1,4 @@
+// Package tcp contains common TCP message reading and writing
 package tcp
 
 import (
@@ -8,7 +9,7 @@ import (
 
 const maxFrame = 1 << 20 // 1 MiB cap to bound allocation
 
-// writeFrame sends a 4-byte big-endian length followed by the payload.
+// WriteFrame sends a 4-byte big-endian length followed by the payload.
 // TCP is a byte stream, so message boundaries must be defined by the protocol.
 func WriteFrame(w io.Writer, p []byte) error {
 	var hdr [4]byte
